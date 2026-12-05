@@ -1,13 +1,20 @@
-import * as S from './store.js?v=5';
-import { EXERCISES, BY_ID, imgUrls, TYPE_HE } from './exercises.js?v=5';
-import { buildWorkout, toSteps, describe, stats, nextTrainingDay, currentWeek, todayStr, daysBetween, GOALS, LIMITS, DOW_HE } from './engine.js?v=5';
-import { askCoach, coachEnabled } from './coach.js?v=5';
-import { runPlayer } from './player.js?v=5';
-import { h, toast, demoImg } from './ui.js?v=5';
+import * as S from './store.js?v=6';
+import { EXERCISES, BY_ID, imgUrls, videoUrl, TYPE_HE } from './exercises.js?v=6';
+import { buildWorkout, alternatives, toSteps, describe, stats, nextTrainingDay, currentWeek, todayStr, daysBetween, GOALS, LIMITS, DOW_HE } from './engine.js?v=6';
+import { askCoach, coachEnabled } from './coach.js?v=6';
+import { runPlayer } from './player.js?v=6';
+import { h, toast, demoImg } from './ui.js?v=6';
 
 const app = document.getElementById('app');
 let profile = null;
 let logs = [];
+let tests = [];
+
+// החלפות תרגילים לאימון הנוכחי (נשמרות בדפדפן עד שהאימון נשמר)
+const swapKey = () => `c360_swaps_${S.user().uid}_${logs.length}`;
+const getSwaps = () => { try { return JSON.parse(localStorage.getItem(swapKey()) || '{}'); } catch { return {}; } };
+const setSwaps = v => { try { localStorage.setItem(swapKey(), JSON.stringify(v)); } catch {} };
+const currentWorkout = () => buildWorkout(profile, logs.length, todayStr(), S.user().uid, getSwaps());
 
 function mount(...nodes) { app.className = ''; app.replaceChildren(...nodes); window.scrollTo(0, 0); }
 const go = r => { location.hash = '#/' + r; };
@@ -215,6 +222,7 @@ function viewOnboarding(editing = false) {
       adjust: editing ? (profile.adjust || 0) : 0, time: p.time || '21:30',
       startDate: editing && profile.startDate ? profile.startDate : todayStr(), safetyAck: !!p.safetyAck,
     };
+    if (editing) { if (profile.excluded) out.excluded = profile.excluded; if (profile.perf) out.perf = profile.perf; }
     if (risk && !out.limits.includes('jump')) out.limits = [...out.limits, 'jump'];
     try {
       await S.saveProfile(out);
@@ -237,7 +245,7 @@ function viewHome() {
   const today = todayStr();
   const doneToday = logs.some(l => l.date === today);
   const isDay = profile.days.includes(new Date().getDay());
-  const w = buildWorkout(profile, logs.length, today, S.user().uid);
+  const w = currentWorkout();
   const nextDay = nextTrainingDay(profile, today);
   const dayPassed = Math.max(0, daysBetween(profile.startDate, today));
   const pct = Math.min(100, Math.round(dayPassed / (profile.weeks * 7) * 100));
@@ -254,8 +262,17 @@ function viewHome() {
     b.items.map(it => h('div', { class: 'exrow', onclick: () => exModal(it.id) },
       h('div', { class: 'thumb' }, demoImg(it.id)),
       h('div', { class: 'meta' }, h('b', {}, BY_ID[it.id].he), h('span', { class: 'muted small' }, describe(it))),
-      h('span', { class: 'badge' }, 'ⓘ'))),
+      b.key === 'main' ? h('button', { class: 'swapbtn', title: 'החלף תרגיל', 'aria-label': 'החלף תרגיל', onclick: e => { e.stopPropagation(); swap(w, it.slot); } }, '🔄') :
+        h('span', { class: 'badge' }, 'ⓘ'))),
   ]));
+
+  const lastTest = tests[tests.length - 1];
+  const testCard = !tests.length ? h('div', { class: 'card hero' }, h('h3', {}, '🧪 מבחן פתיחה, 3 דקות'),
+      h('p', { class: 'muted small' }, 'שכיבות סמיכה, פלאנק וסקוואטים בדקה. ככה נראה בדיוק כמה התקדמת.'),
+      h('button', { class: 'btn primary block', onclick: () => go('test') }, 'למבחן'))
+    : daysBetween(lastTest.date, today) >= 28 ? h('div', { class: 'card hero' }, h('h3', {}, '🧪 הגיע הזמן למבחן התקדמות'),
+      h('p', { class: 'muted small' }, `עברו ${daysBetween(lastTest.date, today)} ימים מהמבחן הקודם. בוא נראה כמה השתפרת!`),
+      h('button', { class: 'btn primary block', onclick: () => go('test') }, 'למבחן')) : '';
 
   mount(
     topbar(h('span', { class: 'badge acc' }, `שבוע ${week}/${profile.weeks}`)),
@@ -268,11 +285,25 @@ function viewHome() {
     h('div', { class: 'card' }, h('div', { class: 'row between small' }, h('span', {}, 'ההתקדמות למטרה: ' + GOALS[profile.goal]), h('b', {}, pct + '%')),
       h('div', { class: 'progress', style: 'margin-top:8px' }, h('i', { style: `width:${pct}%` }))),
     status || '',
+    testCard,
     h('div', { class: 'card' },
       h('div', { class: 'row between' }, h('h2', {}, `האימון ${doneToday ? 'הבא' : 'של היום'}`), h('span', { class: 'badge acc' }, `~${w.est} דק'`)),
       h('p', { class: 'muted small' }, `${w.title} · רמה ${w.level}${w.deload ? ' · שבוע הקלה 🌿' : ''} · מנוחה ${w.rest} שנ' בין תרגילים`),
       h('button', { class: 'btn primary big', style: 'margin:6px 0 14px', onclick: () => go('workout') }, '▶  התחל אימון'),
       list));
+}
+
+function swap(w, slot) {
+  const alts = alternatives(profile, w, slot);
+  if (!alts.length) return toast('אין עוד תרגיל חלופי מתאים לקבוצת השרירים הזו');
+  const sw = getSwaps();
+  const tried = (sw._tried && sw._tried[slot]) || [];
+  const next = alts.find(id => !tried.includes(id)) || alts[0];
+  sw[slot] = next;
+  sw._tried = { ...(sw._tried || {}), [slot]: alts.find(id => !tried.includes(id)) ? [...tried, next] : [next] };
+  setSwaps(sw);
+  toast('הוחלף ל: ' + BY_ID[next].he);
+  viewHome();
 }
 
 // ---------- מודל תרגיל ----------
@@ -285,28 +316,69 @@ function exModal(id) {
       h('div', { class: 'row wrap', style: 'margin-bottom:10px' }, h('span', { class: 'badge acc' }, TYPE_HE[ex.type]), h('span', { class: 'badge' }, ['', 'מתחילים', 'בינוני', 'מתקדם'][ex.level])),
       h('div', { style: 'border-radius:16px;overflow:hidden;margin-bottom:12px' }, demoImg(id)),
       h('h3', {}, 'איך עושים נכון'),
-      h('ol', {}, ex.cues.map(c => h('li', {}, c)))));
+      h('ol', {}, ex.cues.map(c => h('li', {}, c))),
+      h('a', { class: 'btn block', href: videoUrl(id), target: '_blank', rel: 'noopener noreferrer', style: 'margin-bottom:10px' }, '▶ סרטוני הדגמה ביוטיוב'),
+      ['warmup', 'stretch'].includes(ex.type) ? '' : (() => {
+        const isEx = (profile?.excluded || []).includes(id);
+        return h('button', { class: 'btn block ghost small', onclick: async () => {
+          const set = new Set(profile.excluded || []);
+          isEx ? set.delete(id) : set.add(id);
+          profile.excluded = [...set].slice(0, 40);
+          try { await S.saveProfile(profile); toast(isEx ? 'התרגיל יחזור להופיע' : 'לא נציע לך יותר את התרגיל הזה'); close(); if (location.hash.includes('home') || location.hash === '' || location.hash === '#/') viewHome(); }
+          catch (e) { toast(S.errText(e), true); }
+        } }, isEx ? '↩ להחזיר את התרגיל לתוכניות שלי' : '🚫 לא להציע לי את התרגיל הזה');
+      })()));
   document.body.append(m);
 }
 
 // ---------- אימון ----------
 function viewWorkout() {
   noNav();
-  const w = buildWorkout(profile, logs.length, todayStr(), S.user().uid);
+  const w = currentWorkout();
   app.className = 'full';
   runPlayer(app, w, toSteps(w), {
     onExit: () => go('home'),
-    onFinish: async ({ durationSec, completed, total }) => finishScreen(w, durationSec, completed, total),
+    onFinish: async r => finishScreen(w, r),
   });
 }
 
-function finishScreen(w, durationSec, completed, total) {
+function finishScreen(w, { durationSec, completed, total, sets = [] }) {
   app.className = '';
+  // אימון נספר רק אם בוצעו לפחות 60% מהתרגילים
+  if (!total || completed / total < 0.6) {
+    return mount(h('div', { class: 'center', style: 'padding-top:10vh' },
+      h('div', { style: 'font-size:3.5rem' }, '⏭'),
+      h('h1', {}, 'האימון לא נספר'),
+      h('p', { class: 'muted' }, `בוצעו ${completed} מתוך ${total} תרגילים. כדי שאימון ייספר צריך לבצע לפחות 60% ממנו.`),
+      h('button', { class: 'btn primary big', onclick: () => viewWorkout() }, 'לנסות שוב'),
+      h('button', { class: 'btn block ghost', style: 'margin-top:10px', onclick: () => go('home') }, 'חזרה לבית')));
+  }
+  const today = todayStr();
+  const n = logs.filter(l => l.date === today).length + 1;
+  const counted = sets.filter(x => x.done != null);
+  const volume = counted.reduce((a, x) => a + x.done, 0);
   const pick = async feel => {
-    const log = { date: todayStr(), durationSec: Math.round(durationSec), title: w.title, week: w.week, feel, completed, total };
+    if (n > 3) { toast('נשמרים עד 3 אימונים ביום'); return go('home'); }
+    const log = { date: today, durationSec: Math.round(durationSec), title: w.title, week: w.week, feel, completed, total, volume };
     try {
-      await S.addLog(log);
+      await S.addLog(log, n);
       logs.push(log);
+      try { localStorage.removeItem(`c360_swaps_${S.user().uid}_${logs.length - 1}`); } catch {}
+      // למידה לכל תרגיל: יחס בין מה שבוצע ליעד (ממוצע נע)
+      if (counted.length) {
+        const perf = { ...(profile.perf || {}) };
+        const by = {};
+        counted.forEach(x => { (by[x.id] = by[x.id] || []).push(x.done / Math.max(1, x.target)); });
+        for (const [id, arr] of Object.entries(by)) {
+          const r = arr.reduce((a, b) => a + b, 0) / arr.length;
+          const old = Number(perf[id]) || 1;
+          perf[id] = Math.round(Math.max(0.6, Math.min(1.5, old * 0.5 + old * r * 0.5)) * 100) / 100;
+        }
+        const keys = Object.keys(perf);
+        if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(k => delete perf[k]);
+        profile.perf = perf;
+        await S.saveProfile(profile);
+      }
       // התאמה אוטומטית של העצימות
       const delta = feel === 'easy' ? 1 : feel === 'hard' ? -1 : 0;
       if (delta) { profile.adjust = Math.max(-3, Math.min(3, (profile.adjust || 0) + delta)); await S.saveProfile(profile); }
@@ -318,7 +390,7 @@ function finishScreen(w, durationSec, completed, total) {
     h('div', { class: 'center', style: 'padding-top:8vh' },
       h('div', { style: 'font-size:4rem' }, '🏆'),
       h('h1', {}, 'סיימת!'),
-      h('p', { class: 'muted' }, `${Math.round(durationSec / 60)} דקות · ${completed}/${total} תרגילים`)),
+      h('p', { class: 'muted' }, `${Math.round(durationSec / 60)} דקות · ${completed}/${total} תרגילים${volume ? ` · ${volume} חזרות` : ''}`)),
     h('div', { class: 'card' }, h('h2', { class: 'center' }, 'איך היה?'),
       h('div', { class: 'grid3' },
         h('button', { class: 'btn', onclick: () => pick('easy') }, '😎 קל מדי'),
@@ -366,12 +438,105 @@ async function viewProgress() {
     h('div', { class: 'card' }, h('h3', {}, '8 השבועות האחרונים'), cal,
       h('p', { class: 'muted small', style: 'margin-top:8px' }, '🟩 התאמנת · מסגרת ירוקה = יום אימון מתוכנן')),
     h('div', { class: 'card' }, h('h3', {}, 'משקל'), chart, h('div', { class: 'row', style: 'margin-top:12px' }, kg, addW)),
-    week % 4 === 0 ? h('div', { class: 'card hero' }, h('h3', {}, '🧪 מבחן התקדמות'),
-      h('p', { class: 'muted small' }, 'השבוע הזמן לבדוק: כמה שכיבות סמיכה אתם עושים ברצף, וכמה זמן אתם מחזיקים פלאנק? תשוו למה שעשיתם בהתחלה.')) : '',
+    testsCard(),
     h('div', { class: 'card' }, h('h3', {}, 'אימונים אחרונים'),
       recent.length ? recent.map(l => h('div', { class: 'row between small', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
         h('span', {}, l.date.split('-').reverse().join('/')), h('span', {}, l.title), h('span', { class: 'muted' }, `${Math.round(l.durationSec / 60)} דק'`), h('span', {}, feelHe[l.feel] || ''))) :
         h('p', { class: 'muted' }, 'עוד אין אימונים. הראשון מחכה לך בעמוד הבית 💪')));
+}
+
+const TESTS = [
+  { k: 'pushups', he: 'שכיבות סמיכה ברצף', unit: '' },
+  { k: 'plank', he: 'פלאנק', unit: ' שנ\'' },
+  { k: 'squats', he: 'סקוואטים בדקה', unit: '' },
+];
+function testsCard() {
+  if (!tests.length) return h('div', { class: 'card' }, h('h3', {}, '🧪 מבחני כושר'),
+    h('p', { class: 'muted small' }, 'עוד לא עשית מבחן. 3 דקות, ואחר כך כל 4 שבועות רואים כמה התקדמת.'),
+    h('button', { class: 'btn primary block', onclick: () => go('test') }, 'למבחן פתיחה'));
+  const first = tests[0], last = tests[tests.length - 1];
+  return h('div', { class: 'card' },
+    h('div', { class: 'row between' }, h('h3', {}, '🧪 מבחני כושר'), h('button', { class: 'btn small', onclick: () => go('test') }, 'מבחן חדש')),
+    TESTS.map(t => {
+      const d = last[t.k] - first[t.k];
+      return h('div', { style: 'margin:10px 0' },
+        h('div', { class: 'row between small' }, h('b', {}, t.he),
+          h('span', {}, `${first[t.k]}${t.unit} ← ${last[t.k]}${t.unit} `, tests.length > 1 ? h('b', { style: `color:${d >= 0 ? 'var(--ok)' : 'var(--danger)'}` }, `(${d >= 0 ? '+' : ''}${d})`) : '')),
+        tests.length > 1 ? h('div', { class: 'mini-chart' }, lineChart(tests.map(x => ({ date: x.date, v: x[t.k] })), 90)) : '');
+    }),
+    h('p', { class: 'muted small' }, `${tests.length} מבחנים · האחרון ב-${last.date.split('-').reverse().join('/')}`));
+}
+
+function lineChart(data, H = 180) {
+  const W = 600, P = 24;
+  const vs = data.map(d => d.v), min = Math.min(...vs) - 1, max = Math.max(...vs) + 1;
+  const x = i => P + i * (W - 2 * P) / Math.max(1, data.length - 1);
+  const y = v => H - P - (v - min) / (max - min) * (H - 2 * P);
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', '100%');
+  const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
+  el('polyline', { points: data.map((d, i) => `${x(i)},${y(d.v)}`).join(' '), fill: 'none', stroke: '#c8f53c', 'stroke-width': 3, 'stroke-linejoin': 'round' });
+  data.forEach((d, i) => el('circle', { cx: x(i), cy: y(d.v), r: 4, fill: '#c8f53c' }));
+  return svg;
+}
+
+// ---------- מבחן כושר ----------
+function viewTest() {
+  noNav();
+  const res = { pushups: '', plank: 0, squats: '' };
+  let step = 0, timer = 0, t0 = 0;
+  const body = h('div');
+  const stop = () => { clearInterval(timer); timer = 0; };
+  const beep = f => { try { const c = new AudioContext(); const o = c.createOscillator(); o.frequency.value = f; o.connect(c.destination); o.start(); o.stop(c.currentTime + 0.2); } catch {} };
+  const numIn = (k, ph) => h('input', { type: 'number', inputmode: 'numeric', min: 0, max: 300, value: res[k], placeholder: ph, style: 'font-size:1.6rem;text-align:center', oninput: e => { res[k] = e.target.value; } });
+
+  function render() {
+    stop();
+    let c;
+    if (step === 0) c = [h('h2', {}, '🧪 מבחן כושר'), h('p', { class: 'muted' }, '3 בדיקות קצרות. עושים כל אחת במאמץ מלא אבל בטכניקה נכונה. בלי חימום? תעשו קודם דקה של סיבובי ידיים וסקוואטים קלים.'),
+      h('ol', {}, h('li', {}, 'מקסימום שכיבות סמיכה ברצף (מותר על הברכיים, אבל תמיד באותה צורה)'), h('li', {}, 'פלאנק כמה שיותר זמן'), h('li', {}, 'כמה סקוואטים בדקה אחת')),
+      h('button', { class: 'btn primary big', onclick: () => { step = 1; render(); } }, 'מתחילים')];
+    if (step === 1) c = [h('h2', {}, '1. שכיבות סמיכה'), h('p', { class: 'muted' }, 'כמה שיותר ברצף, עד שהטכניקה נשברת. כמה יצאו?'),
+      numIn('pushups', '0'), h('button', { class: 'btn primary big', style: 'margin-top:14px', onclick: () => { if (res.pushups === '' ) return toast('כתבו מספר', true); step = 2; render(); } }, 'הבא')];
+    if (step === 2) {
+      const big = h('div', { class: 'big' }, String(res.plank || 0));
+      const btn = h('button', { class: 'btn primary big', onclick: () => {
+        if (timer) { stop(); res.plank = Math.round((Date.now() - t0) / 1000); btn.textContent = 'שוב מההתחלה'; next.disabled = false; beep(660); }
+        else { t0 = Date.now(); beep(880); btn.textContent = '⏹ עצור'; next.disabled = true; timer = setInterval(() => { big.textContent = Math.floor((Date.now() - t0) / 1000); }, 200); }
+      } }, '▶ התחל');
+      const next = h('button', { class: 'btn block', style: 'margin-top:10px', disabled: !res.plank, onclick: () => { step = 3; render(); } }, 'הבא');
+      c = [h('h2', {}, '2. פלאנק'), h('p', { class: 'muted' }, 'נכנסים לפלאנק על האמות ולוחצים "התחל". כשהאגן צונח או שאי אפשר יותר, לוחצים "עצור".'), h('div', { class: 'testbox' }, big), btn, next];
+    }
+    if (step === 3) {
+      const big = h('div', { class: 'big' }, '60');
+      const input = numIn('squats', 'כמה יצאו?');
+      input.classList.add('hidden');
+      const save = h('button', { class: 'btn primary big hidden', style: 'margin-top:14px', onclick: finish }, 'שמירת התוצאות');
+      const btn = h('button', { class: 'btn primary big', onclick: () => {
+        btn.disabled = true; t0 = Date.now(); beep(880);
+        timer = setInterval(() => {
+          const left = 60 - Math.floor((Date.now() - t0) / 1000);
+          big.textContent = Math.max(0, left);
+          if (left <= 3 && left > 0) beep(660);
+          if (left <= 0) { stop(); beep(1046); btn.classList.add('hidden'); input.classList.remove('hidden'); save.classList.remove('hidden'); input.focus(); }
+        }, 250);
+      } }, '▶ התחל דקה');
+      c = [h('h2', {}, '3. סקוואטים בדקה'), h('p', { class: 'muted' }, 'סופרים בראש כמה סקוואטים מלאים יוצאים בדקה אחת. בסוף מקלידים את המספר.'), h('div', { class: 'testbox' }, big), btn, input, save];
+    }
+    body.replaceChildren(h('div', { class: 'card' }, c));
+  }
+  async function finish() {
+    const t = { date: todayStr(), pushups: Math.round(Number(res.pushups)), plank: Math.round(Number(res.plank)), squats: Math.round(Number(res.squats)) };
+    if (![t.pushups, t.plank, t.squats].every(v => Number.isFinite(v) && v >= 0) || t.pushups > 300 || t.squats > 200 || t.plank > 1200) return toast('יש מספר לא תקין', true);
+    try {
+      await S.addTest(t);
+      tests = tests.filter(x => x.date !== t.date).concat(t).sort((a, b) => a.date < b.date ? -1 : 1);
+      toast('התוצאות נשמרו 💪'); go('progress');
+    } catch (e) { toast(S.errText(e), true); }
+  }
+  render();
+  mount(topbar(h('button', { class: 'btn small ghost', onclick: () => { stop(); go('home'); } }, 'יציאה')), body);
 }
 
 function weightChart(data) {
@@ -411,6 +576,17 @@ function viewLibrary() {
 }
 
 // ---------- מאמן AI ----------
+// סיכום קצר של ההיסטוריה כדי שהמאמן יענה לפי מה שקרה בפועל (בלי שם ובלי מייל)
+function coachStats() {
+  const st = stats(logs, profile);
+  const feelHe = { easy: 'קל', ok: 'בדיוק', hard: 'קשה' };
+  const recent = logs.slice(-5).map(l => `${l.date} ${l.title} (${feelHe[l.feel] || ''}, ${l.completed}/${l.total})`).join('; ');
+  const perf = Object.entries(profile.perf || {}).filter(([id]) => BY_ID[id]);
+  const strong = perf.filter(([, v]) => v >= 1.1).map(([id]) => BY_ID[id].he).slice(0, 4).join(', ');
+  const weak = perf.filter(([, v]) => v <= 0.9).map(([id]) => BY_ID[id].he).slice(0, 4).join(', ');
+  const t = tests.length ? `מבחנים: ראשון ${tests[0].date} (שכיבות ${tests[0].pushups}, פלאנק ${tests[0].plank} שנ', סקוואטים ${tests[0].squats}), אחרון ${tests[tests.length - 1].date} (שכיבות ${tests[tests.length - 1].pushups}, פלאנק ${tests[tests.length - 1].plank} שנ', סקוואטים ${tests[tests.length - 1].squats})` : 'עוד לא עשה מבחן כושר';
+  return `שבוע ${currentWeek(profile)} מתוך ${profile.weeks}. סה"כ אימונים: ${st.total}, רצף: ${st.streak}. אחרונים: ${recent || 'אין'}. ${t}. מעל היעד ב: ${strong || '-'}. מתחת ליעד ב: ${weak || '-'}.`;
+}
 const chatHistory = [];
 function viewCoach() {
   nav('coach');
@@ -428,7 +604,7 @@ function viewCoach() {
     const prev = chatHistory.slice();
     chatHistory.push({ role: 'user', text: q }); renderMsgs();
     const typing = h('div', { class: 'msg ai' }, h('span', { class: 'dots' }, 'חושב')); box.append(typing); typing.scrollIntoView({ behavior: 'smooth' });
-    try { const a = await askCoach(q, profile, prev); chatHistory.push({ role: 'model', text: a }); }
+    try { const a = await askCoach(q, profile, prev, coachStats()); chatHistory.push({ role: 'model', text: a }); }
     catch (err) { chatHistory.pop(); toast(err.message, true); }
     finally { send.disabled = false; renderMsgs(); box.lastChild?.scrollIntoView({ behavior: 'smooth' }); }
   } }, input, send);
@@ -501,14 +677,14 @@ async function route() {
   if (!u) return r === 'auth' ? viewAuth() : viewLanding();
   if (!profile) {
     mount(h('div', { class: 'spinner' }));
-    try { profile = await S.getProfile(); logs = profile ? await S.getLogs() : []; }
+    try { profile = await S.getProfile(); logs = profile ? await S.getLogs() : []; tests = profile ? await S.getTests().catch(() => []) : []; }
     catch (e) { toast('שגיאה בטעינה: ' + S.errText(e), true); }
   }
   if (!profile) return viewOnboarding(false);
-  ({ home: viewHome, '': viewHome, auth: viewHome, workout: viewWorkout, progress: viewProgress, library: viewLibrary, coach: viewCoach, settings: viewSettings, edit: () => viewOnboarding(true) }[r] || viewHome)();
+  ({ home: viewHome, '': viewHome, auth: viewHome, workout: viewWorkout, test: viewTest, progress: viewProgress, library: viewLibrary, coach: viewCoach, settings: viewSettings, edit: () => viewOnboarding(true) }[r] || viewHome)();
 }
 
-S.onAuth(u => { if (!u) { profile = null; logs = []; } route(); });
+S.onAuth(u => { if (!u) { profile = null; logs = []; tests = []; } route(); });
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__installPrompt = e; });
 

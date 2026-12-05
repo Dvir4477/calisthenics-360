@@ -1,5 +1,5 @@
 // מנוע התוכנית האישית – מבוסס חוקים, דטרמיניסטי, חינמי ועובד גם בלי אינטרנט.
-import { EXERCISES, BY_ID } from './exercises.js?v=5';
+import { EXERCISES, BY_ID } from './exercises.js?v=6';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -39,10 +39,12 @@ export function currentWeek(p, date = todayStr()) {
 
 function allowed(p) {
   const lim = new Set(p.limits || []);
+  const excluded = new Set(p.excluded || []);
   if (p.when === 'evening') lim.add('jump'); // לפני השינה – בלי קפיצות ודופק גבוה
   const b = bmi(p);
   if (b && b >= 32) lim.add('jump'); // הגנה על המפרקים
   return EXERCISES.filter(e => {
+    if (excluded.has(e.id) && !['warmup', 'stretch'].includes(e.type)) return false;
     if (e.flags.includes('chair') && !p.hasChair) return false;
     for (const f of e.flags) if (lim.has(f)) return false;
     return true;
@@ -59,7 +61,7 @@ const DAY_NAMES = ['גוף מלא A', 'גוף מלא B', 'גוף מלא C'];
 
 const FALLBACK = { cardio: ['legs', 'core', 'glutes'], push: ['core', 'glutes'], legs: ['glutes', 'core'], glutes: ['core'], core: ['glutes'] };
 
-export function buildWorkout(p, sessionIndex, date = todayStr(), uid = 'x') {
+export function buildWorkout(p, sessionIndex, date = todayStr(), uid = 'x', swaps = {}) {
   const week = currentWeek(p, date);
   const deload = week % 4 === 0 && week !== p.weeks;
   const rand = rng(hash(`${uid}|${sessionIndex}|${week}`));
@@ -106,7 +108,8 @@ export function buildWorkout(p, sessionIndex, date = todayStr(), uid = 'x') {
   const workTime = { 1: 30, 2: 40, 3: 45 }[userLvl];
 
   const prescribe = ex => {
-    const lvlBonus = 1 + 0.25 * Math.max(0, userLvl - ex.level);
+    const perf = clamp(Number(p.perf?.[ex.id]) || 1, 0.6, 1.5); // ביצועים בפועל באימונים קודמים
+    const lvlBonus = (1 + 0.25 * Math.max(0, userLvl - ex.level)) * perf;
     if (ex.unit === 'time') {
       const sec = clamp(Math.round(ex.base * lvlBonus * progress / 5) * 5, 15, 90);
       return { id: ex.id, unit: 'time', sec, perSide: !!ex.perSide };
@@ -122,7 +125,17 @@ export function buildWorkout(p, sessionIndex, date = todayStr(), uid = 'x') {
   const warm = shuffle(byType('warmup'), rand).slice(0, nWarm).map(e => ({ id: e.id, unit: 'time', sec: e.base, perSide: false }));
   const cool = shuffle(byType('stretch'), rand).slice(0, nCool).map(e => ({ id: e.id, unit: 'time', sec: e.perSide ? 40 : 30, perSide: !!e.perSide }));
 
-  const main = slots.map(t => pick(t, userLvl)).filter(Boolean).map(prescribe);
+  // קודם בוחרים את התוכנית הרגילה, ורק אחר כך מחילים החלפות – כך החלפה משנה תרגיל אחד בלבד
+  const poolIds = new Set(pool.map(e => e.id));
+  const base = slots.map(t => pick(t, userLvl));
+  const main = base.map((ex, i) => {
+    const sw = swaps[i];
+    if (sw && poolIds.has(sw) && !base.some((b, j) => j !== i && b && b.id === sw)) ex = BY_ID[sw];
+    if (!ex) return null;
+    const item = prescribe(ex);
+    item.slot = i; item.type = ex.type;
+    return item;
+  }).filter(Boolean);
 
   const warmSec = warm.reduce((s, x) => s + x.sec, 0);
   const coolSec = cool.reduce((s, x) => s + x.sec, 0);
@@ -150,6 +163,15 @@ export function buildWorkout(p, sessionIndex, date = todayStr(), uid = 'x') {
       { key: 'cool', name: 'שחרור ומתיחות', items: cool, rounds: 1, rest: 0 },
     ],
   };
+}
+
+// חלופות לתרגיל באותה קבוצת שרירים (לכפתור "החלף")
+export function alternatives(p, w, slot) {
+  const main = w.blocks.find(b => b.key === 'main').items;
+  const cur = main.find(x => x.slot === slot);
+  if (!cur) return [];
+  const inUse = new Set(main.map(x => x.id));
+  return allowed(p).filter(e => e.type === cur.type && e.level <= w.level && !inUse.has(e.id)).map(e => e.id);
 }
 
 function shuffle(a, rand) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }

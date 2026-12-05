@@ -1,5 +1,5 @@
 // שכבת נתונים: Firebase (Auth + Firestore) כשההגדרות קיימות, אחרת מצב הדגמה מקומי.
-import { firebaseConfig } from './firebase-config.js?v=5';
+import { firebaseConfig, RECAPTCHA_SITE_KEY } from './firebase-config.js?v=6';
 
 const FB_VER = '11.1.0';
 const FB = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
@@ -24,6 +24,13 @@ export async function init() {
     import(FB + 'firebase-firestore.js'),
   ]);
   const app = appM.initializeApp(firebaseConfig);
+  // App Check: מוודא שהבקשות למסד הנתונים מגיעות מהאתר האמיתי ולא מבוטים
+  if (RECAPTCHA_SITE_KEY) {
+    try {
+      const ac = await import(FB + 'firebase-app-check.js');
+      ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+    } catch (e) { console.warn('App Check', e); }
+  }
   const auth = authM.getAuth(app);
   auth.languageCode = 'he';
   await authM.setPersistence(auth, authM.browserLocalPersistence);
@@ -121,9 +128,11 @@ export async function saveProfile(profile) {
   await fb.f.setDoc(userDoc(), { profile, updatedAt: fb.f.serverTimestamp() }, { merge: true });
 }
 
-export async function addLog(log) {
-  if (isDemo) { const l = dget('logs', []); l.push({ ...log, id: String(Date.now()) }); return dset('logs', l); }
-  await fb.f.addDoc(fb.f.collection(userDoc(), 'logs'), { ...log, createdAt: fb.f.serverTimestamp() });
+// מזהה האימון: תאריך + מספר (עד 3 ביום – נאכף גם בכללי האבטחה)
+export async function addLog(log, n) {
+  const id = `${log.date}_${n}`;
+  if (isDemo) { const l = dget('logs', []); l.push({ ...log, id }); return dset('logs', l); }
+  await fb.f.setDoc(fb.f.doc(userDoc(), 'logs', id), { ...log, createdAt: fb.f.serverTimestamp() });
 }
 
 export async function getLogs() {
@@ -144,13 +153,24 @@ export async function getWeights() {
   return s.docs.map(d => d.data());
 }
 
+// מבחני כושר
+export async function addTest(t) {
+  if (isDemo) { const all = dget('tests', {}); all[t.date] = t; return dset('tests', all); }
+  await fb.f.setDoc(fb.f.doc(userDoc(), 'tests', t.date), t);
+}
+export async function getTests() {
+  if (isDemo) { const all = dget('tests', {}); return Object.keys(all).sort().map(k => all[k]); }
+  const s = await fb.f.getDocs(fb.f.query(fb.f.collection(userDoc(), 'tests'), fb.f.orderBy('date', 'asc'), fb.f.limit(200)));
+  return s.docs.map(d => d.data());
+}
+
 // מחיקת חשבון וכל הנתונים (זכות להישכח)
 export async function deleteAccount() {
   if (isDemo) {
     Object.keys(localStorage).filter(k => k.startsWith(`c360_${currentUser.uid}_`)).forEach(k => localStorage.removeItem(k));
     return signOut();
   }
-  for (const sub of ['logs', 'weights']) {
+  for (const sub of ['logs', 'weights', 'tests']) {
     const s = await fb.f.getDocs(fb.f.collection(userDoc(), sub));
     await Promise.all(s.docs.map(d => fb.f.deleteDoc(d.ref)));
   }

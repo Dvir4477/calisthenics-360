@@ -60,6 +60,7 @@ export default {
     const p = body.profile || {};
     const profileLine = `נתוני המשתמש: גיל ${num(p.age)}, ${str(p.sex)}, משקל ${num(p.weight)} ק"ג, גובה ${num(p.height)} ס"מ, רמה ${num(p.level)}/3, מטרה: ${str(p.goal)}, ${num(p.minutes)} דקות ביום, מגבלות: ${Array.isArray(p.limits) ? p.limits.map(str).join(', ') || 'אין' : 'אין'}.`;
 
+    const statsLine = 'היסטוריית אימונים: ' + String(body.stats || '').replace(/[<>]/g, '').slice(0, 900);
     const history = (Array.isArray(body.history) ? body.history : []).slice(-6).map(h => ({
       role: h.role === 'model' ? 'model' : 'user',
       parts: [{ text: String(h.text || '').slice(0, 800) }],
@@ -70,7 +71,7 @@ export default {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM + '\n' + profileLine }] },
+        systemInstruction: { parts: [{ text: SYSTEM + '\n' + profileLine + '\n' + statsLine }] },
         contents: [...history, { role: 'user', parts: [{ text: question }] }],
         generationConfig: { maxOutputTokens: 2048, temperature: 0.6 },
       }),

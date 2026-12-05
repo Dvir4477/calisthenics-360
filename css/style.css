@@ -165,3 +165,12 @@ nav.bottom a.on { color: var(--accent); }
 @keyframes dots { from { width: 0; } }
 
 @media (prefers-reduced-motion: reduce) { .demo img.b { animation-duration: 5s; } }
+
+/* בחירת מספר חזרות בנגן */
+.picker { position: fixed; inset-inline: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); z-index: 40; text-align: center; box-shadow: var(--shadow); animation: fade .2s; }
+.picker-title { font-weight: 800; font-size: 1.15rem; margin-bottom: 12px; }
+.picker-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 10px; }
+.picker-row .chip { min-width: 52px; font-size: 1.1rem; }
+.swapbtn { flex: none; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; cursor: pointer; font-size: 1rem; }
+.testbox .big { font-size: 3.2rem; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; margin: 8px 0; }
+.mini-chart { margin-top: 6px; }

@@ -5,23 +5,27 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function isDate(d) { return d is string && d.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$'); }
+    function intIn(v, lo, hi) { return v is int && v >= lo && v <= hi; }
 
     function validProfile(p) {
       return p is map
-        && p.keys().hasOnly(['name','sex','age','weight','height','level','goal','minutes','days','weeks','limits','hasChair','when','time','adjust','startDate','safetyAck'])
+        && p.keys().hasOnly(['name','sex','age','weight','height','level','goal','minutes','days','weeks','limits','hasChair','when','time','adjust','startDate','safetyAck','excluded','perf'])
         && p.sex in ['m','f']
-        && p.age is int && p.age >= 16 && p.age <= 100
+        && intIn(p.age, 16, 100)
         && p.weight is number && p.weight >= 30 && p.weight <= 300
         && p.height is number && p.height >= 120 && p.height <= 230
-        && p.level is int && p.level >= 1 && p.level <= 3
+        && intIn(p.level, 1, 3)
         && p.goal in ['general','strength','fatloss','tone','mobility']
         && p.minutes in [10,15,20]
         && p.weeks in [4,8,12]
         && p.days is list && p.days.size() >= 1 && p.days.size() <= 7
         && p.limits is list && p.limits.size() <= 6
-        && p.adjust is int && p.adjust >= -3 && p.adjust <= 3
+        && intIn(p.adjust, -3, 3)
         && p.name is string && p.name.size() <= 40
-        && p.startDate is string && p.startDate.size() == 10;
+        && isDate(p.startDate)
+        && (!('excluded' in p) || (p.excluded is list && p.excluded.size() <= 40))
+        && (!('perf' in p) || (p.perf is map && p.perf.size() <= 60));
     }
 
     match /users/{uid} {
@@ -30,14 +34,20 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['profile','updatedAt'])
         && validProfile(request.resource.data.profile);
 
+      // אימונים: מזהה = תאריך_מספר, עד 3 ביום. אי אפשר לשנות אימון שנשמר.
       match /logs/{logId} {
         allow read, delete: if isOwner(uid);
         allow create: if isOwner(uid)
-          && request.resource.data.keys().hasOnly(['date','durationSec','title','week','feel','completed','total','createdAt'])
-          && request.resource.data.date is string && request.resource.data.date.size() == 10
-          && request.resource.data.durationSec is int && request.resource.data.durationSec >= 0 && request.resource.data.durationSec <= 7200
+          && logId.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]_[1-3]$')
+          && request.resource.data.keys().hasOnly(['date','durationSec','title','week','feel','completed','total','volume','createdAt'])
+          && isDate(request.resource.data.date)
+          && logId.split('_')[0] == request.resource.data.date
+          && intIn(request.resource.data.durationSec, 0, 7200)
           && request.resource.data.title is string && request.resource.data.title.size() <= 40
-          && request.resource.data.feel in ['easy','ok','hard'];
+          && request.resource.data.feel in ['easy','ok','hard']
+          && intIn(request.resource.data.completed, 0, 200)
+          && intIn(request.resource.data.total, 1, 200)
+          && (!('volume' in request.resource.data) || intIn(request.resource.data.volume, 0, 5000));
         allow update: if false;
       }
 
@@ -45,8 +55,19 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
           && request.resource.data.keys().hasOnly(['date','kg'])
-          && request.resource.data.date == date
+          && request.resource.data.date == date && isDate(date)
           && request.resource.data.kg is number && request.resource.data.kg >= 30 && request.resource.data.kg <= 300;
+      }
+
+      // מבחני כושר: אחד ליום
+      match /tests/{date} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['date','pushups','plank','squats'])
+          && request.resource.data.date == date && isDate(date)
+          && intIn(request.resource.data.pushups, 0, 300)
+          && intIn(request.resource.data.plank, 0, 1200)
+          && intIn(request.resource.data.squats, 0, 200);
       }
     }
 

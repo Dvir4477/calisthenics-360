@@ -1,7 +1,7 @@
 // נגן אימון מודרך: הדמיה, טיימר, סבבים, מנוחה, קול וצפצופים
-import { h, demoImg } from './ui.js?v=5';
-import { BY_ID } from './exercises.js?v=5';
-import { describe } from './engine.js?v=5';
+import { h, demoImg } from './ui.js?v=6';
+import { BY_ID } from './exercises.js?v=6';
+import { describe } from './engine.js?v=6';
 
 let audioCtx = null;
 function beep(freq = 880, ms = 150, vol = 0.25) {
@@ -32,6 +32,7 @@ export function runPlayer(root, workout, steps, { onExit, onFinish }) {
   let voiceOn = localStorage.getItem('c360_voice') !== '0';
   const startedAt = Date.now();
   const doneWork = new Set();
+  const sets = []; // { id, target, done }  – חזרות בפועל באימון המרכזי
   const totalWork = steps.filter(s => s.kind === 'work').length;
 
   const requestWake = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch {} };
@@ -52,7 +53,8 @@ export function runPlayer(root, workout, steps, { onExit, onFinish }) {
   const ring = h('div', { class: 'ring', html: ringSvg }); ring.append(tnum);
   const arc = ring.querySelector('.arc');
   const pauseBtn = h('button', { class: 'btn', onclick: () => togglePause() }, '⏸ השהה');
-  const doneBtn = h('button', { class: 'btn primary', onclick: () => next(true) }, 'סיימתי ✔');
+  const doneBtn = h('button', { class: 'btn primary', onclick: () => onDone() }, 'סיימתי ✔');
+  const picker = h('div', { class: 'picker hidden' });
   const prevBtn = h('button', { class: 'iconbtn', 'aria-label': 'הקודם', onclick: () => go(i - 1) }, '⏮');
   const skipBtn = h('button', { class: 'iconbtn', 'aria-label': 'דלג', onclick: () => next(false) }, '⏭');
   const voiceBtn = h('button', { class: 'iconbtn', 'aria-label': 'קול', onclick: () => { voiceOn = !voiceOn; localStorage.setItem('c360_voice', voiceOn ? '1' : '0'); voiceBtn.textContent = voiceOn ? '🔊' : '🔇'; } }, voiceOn ? '🔊' : '🔇');
@@ -63,7 +65,32 @@ export function runPlayer(root, workout, steps, { onExit, onFinish }) {
     h('div', { class: 'pbar' }, pbar),
     h('div', { class: 'top' }, exitBtn, sub, voiceBtn),
     h('div', { class: 'stage' }, demoWrap, label, name, target, h('div', { class: 'timer' }, ring), cue),
+    picker,
     h('div', { class: 'controls' }, prevBtn, pauseBtn, doneBtn, skipBtn));
+
+  // אחרי "סיימתי" בתרגיל חזרות באימון המרכזי – שואלים כמה חזרות יצאו בפועל
+  function onDone() {
+    const s = steps[i];
+    if (s.kind === 'work' && s.blockKey === 'main' && s.item.unit === 'reps') {
+      if (!paused) togglePause();
+      const t = s.item.reps;
+      const opts = [...new Set([Math.max(0, t - 4), t - 3, t - 2, t - 1, t, t + 1, t + 2, t + 3, t + 5].filter(n => n >= 0))];
+      picker.replaceChildren(
+        h('div', { class: 'picker-title' }, `כמה חזרות יצאו${s.item.perSide ? ' (לכל צד)' : ''}?`),
+        h('div', { class: 'picker-row' }, opts.map(n => h('button', { class: 'chip' + (n === t ? ' on' : ''), onclick: () => record(n) }, String(n)))),
+        h('button', { class: 'btn ghost small', onclick: () => record(null) }, 'לא ספרתי'));
+      picker.classList.remove('hidden');
+      return;
+    }
+    next(true);
+  }
+  function record(n) {
+    const s = steps[i];
+    sets.push({ id: s.item.id, target: s.item.reps, done: n });
+    picker.classList.add('hidden');
+    if (paused) togglePause();
+    next(true);
+  }
   root.replaceChildren(wrap);
   window.scrollTo(0, 0);
 
@@ -78,6 +105,7 @@ export function runPlayer(root, workout, steps, { onExit, onFinish }) {
     const info = ex ? BY_ID[ex.id] : null;
     if (info) { demoWrap.replaceChildren(demoImg(ex.id)); }
 
+    picker.classList.add('hidden');
     if (s.kind === 'ready') {
       label.textContent = 'מתכוננים';
       name.textContent = 'ראשון: ' + info.he;
@@ -138,7 +166,7 @@ export function runPlayer(root, workout, steps, { onExit, onFinish }) {
       beep(784, 150); setTimeout(() => beep(1046, 300), 160);
       say('כל הכבוד! סיימת את האימון', voiceOn);
       const durationSec = (Date.now() - startedAt) / 1000;
-      return cleanup(() => onFinish({ durationSec, completed: doneWork.size, total: totalWork }));
+      return cleanup(() => onFinish({ durationSec, completed: doneWork.size, total: totalWork, sets }));
     }
     i = n; show();
   }
