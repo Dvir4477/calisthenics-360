@@ -1,7 +1,7 @@
 // המאמן החכם – פונה ל-Worker (שמחזיק את מפתח ה-AI בסוד). המפתח לעולם לא נמצא בדפדפן.
-import { COACH_URL } from './firebase-config.js?v=6';
-import { getIdToken, isDemo } from './store.js?v=6';
-import { GOALS } from './engine.js?v=6';
+import { COACH_URL } from './firebase-config.js?v=7';
+import { getIdToken, isDemo } from './store.js?v=7';
+import { GOALS } from './engine.js?v=7';
 
 export const coachEnabled = !!COACH_URL;
 

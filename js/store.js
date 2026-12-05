@@ -1,5 +1,5 @@
 // שכבת נתונים: Firebase (Auth + Firestore) כשההגדרות קיימות, אחרת מצב הדגמה מקומי.
-import { firebaseConfig, RECAPTCHA_SITE_KEY } from './firebase-config.js?v=6';
+import { firebaseConfig, RECAPTCHA_SITE_KEY } from './firebase-config.js?v=7';
 
 const FB_VER = '11.1.0';
 const FB = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
