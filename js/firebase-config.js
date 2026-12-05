@@ -14,4 +14,4 @@ export const firebaseConfig = {
 
 // כתובת ה-Worker של המאמן החכם (Cloudflare). להשאיר ריק כדי לכבות את המאמן.
 // לדוגמה: 'https://calisthenics-coach.YOUR_NAME.workers.dev'
-export const COACH_URL = '';
+export const COACH_URL = 'https://ancient-bar-2621.dvir-elfasi1.workers.dev';

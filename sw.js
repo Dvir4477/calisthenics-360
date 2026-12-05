@@ -1,6 +1,6 @@
 // Service Worker – עבודה גם בלי אינטרנט (קבצי האתר + תמונות תרגילים שכבר נצפו)
-const VER = 'c360-v3';
-const CORE = ['./', 'index.html', 'css/style.css?v=3', 'js/app.js?v=3', 'js/ui.js?v=3', 'js/store.js?v=3', 'js/engine.js?v=3', 'js/exercises.js?v=3', 'js/player.js?v=3', 'js/coach.js?v=3', 'js/firebase-config.js?v=3', 'manifest.webmanifest', 'icon.svg'];
+const VER = 'c360-v4';
+const CORE = ['./', 'index.html', 'css/style.css?v=4', 'js/app.js?v=4', 'js/ui.js?v=4', 'js/store.js?v=4', 'js/engine.js?v=4', 'js/exercises.js?v=4', 'js/player.js?v=4', 'js/coach.js?v=4', 'js/firebase-config.js?v=4', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VER).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

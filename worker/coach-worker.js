@@ -76,7 +76,7 @@ export default {
       }),
     });
     if (r.status === 429) return json({ error: 'המאמן עמוס כרגע (מכסה חינמית). נסו שוב בעוד כמה דקות' }, 503);
-    if (!r.ok) return json({ error: 'המאמן לא זמין כרגע' }, 502);
+    if (!r.ok) return json({ error: 'המאמן לא זמין כרגע', detail: r.status }, 502);
     const data = await r.json();
     const answer = data?.candidates?.[0]?.content?.parts?.map(x => x.text).join('') || 'לא הצלחתי לענות, נסו לנסח אחרת.';
 
