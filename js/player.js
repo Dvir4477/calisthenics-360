@@ -1,7 +1,7 @@
 // נגן אימון מודרך: הדמיה, טיימר, סבבים, מנוחה, קול וצפצופים
-import { h, demoImg } from './ui.js?v=8';
-import { BY_ID } from './exercises.js?v=8';
-import { describe } from './engine.js?v=8';
+import { h, demoImg } from './ui.js?v=9';
+import { BY_ID } from './exercises.js?v=9';
+import { describe } from './engine.js?v=9';
 
 let audioCtx = null;
 function beep(freq = 880, ms = 150, vol = 0.25) {

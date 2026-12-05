@@ -1,4 +1,4 @@
-import { BY_ID, imgUrls } from './exercises.js?v=8';
+import { BY_ID, imgUrls } from './exercises.js?v=9';
 
 // ---------- עזרי DOM (בטוחים מ-XSS: טקסט תמיד כ-textContent) ----------
 export function h(tag, props = {}, ...kids) {

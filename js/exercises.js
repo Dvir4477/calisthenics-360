@@ -119,25 +119,11 @@ export const EXERCISES = [
     cues: ['שילוב ידיים קדימה', 'מעגלים את הגב העליון', 'מרגישים מתיחה בין השכמות'] },
   { id: 'Runners_Stretch', he: 'מתיחת רצים', type: 'stretch', level: 1, unit: 'time', base: 30, flags: ['knee'], perSide: true,
     cues: ['מכרע נמוך, ידיים על הרצפה', 'מיישרים לאט את הרגל הקדמית', 'נושמים'] },
-  // ---------- תרגילים עם איורים שלנו (לא קיימים במאגר התמונות) ----------
-  { id: 'Jumping_Jacks', he: "ג'אמפינג ג'קס", type: 'cardio', level: 1, unit: 'time', base: 30, flags: ['jump'], local: true, en: 'jumping jacks',
-    cues: ['קופצים ופותחים רגליים וידיים לצדדים', 'חוזרים לעמידה צמודה', 'נחיתה רכה על כריות כף הרגל'] },
-  { id: 'High_Knees_March', he: 'הליכה במקום עם ברכיים גבוהות', type: 'cardio', level: 1, unit: 'time', base: 40, flags: [], local: true, en: 'high knees march',
-    cues: ['מרימים ברך לגובה המותן', 'יד נגדית עולה קדימה', 'בלי קפיצה, שקט לשכנים'] },
-  { id: 'Burpee', he: 'ברפי', type: 'cardio', level: 3, unit: 'reps', base: 8, flags: ['jump', 'knee', 'wrist'], local: true, en: 'burpee',
-    cues: ['ידיים לרצפה, רגליים אחורה לפלאנק', 'רגליים חוזרות קדימה', 'קפיצה עם ידיים למעלה'] },
-  { id: 'Wall_Sit', he: 'ישיבה על הקיר', type: 'legs', level: 1, unit: 'time', base: 30, flags: ['knee'], local: true, en: 'wall sit',
-    cues: ['גב צמוד לקיר', 'ברכיים בזווית 90°, מעל הקרסוליים', 'נושמים ומחזיקים'] },
-  { id: 'Calf_Raises', he: 'הרמות עקבים', type: 'legs', level: 1, unit: 'reps', base: 20, flags: [], local: true, en: 'bodyweight calf raises',
-    cues: ['עומדים ישר, אפשר להחזיק בקיר', 'עולים על קצות האצבעות', 'יורדים לאט, 2 שניות'] },
-  { id: 'Pike_Push_Up', he: 'שכיבת סמיכה בפייק (כתפיים)', type: 'push', level: 3, unit: 'reps', base: 8, flags: ['wrist', 'shoulder'], local: true, en: 'pike push up',
-    cues: ['אגן גבוה, גוף בצורת V הפוכה', 'מורידים את הראש לכיוון הרצפה', 'דוחפים חזרה דרך הכתפיים'] },
 ];
 
 export const BY_ID = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 
 export function imgUrls(id) {
-  if (BY_ID[id]?.local) return [`img/ex/${id}-0.svg`, `img/ex/${id}-1.svg`];
   const p = encodeURIComponent(id).replace(/%2F/g, '/');
   return [IMG_BASE + p + '/0.jpg', IMG_BASE + p + '/1.jpg'];
 }
