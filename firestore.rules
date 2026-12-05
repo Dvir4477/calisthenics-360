@@ -1,0 +1,56 @@
+rules_version = '2';
+// כללי אבטחה: כל משתמש יכול לקרוא ולכתוב רק את הנתונים של עצמו, עם בדיקת תקינות לכל שדה.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    function validProfile(p) {
+      return p is map
+        && p.keys().hasOnly(['name','sex','age','weight','height','level','goal','minutes','days','weeks','limits','hasChair','when','time','adjust','startDate','safetyAck'])
+        && p.sex in ['m','f']
+        && p.age is int && p.age >= 16 && p.age <= 100
+        && p.weight is number && p.weight >= 30 && p.weight <= 300
+        && p.height is number && p.height >= 120 && p.height <= 230
+        && p.level is int && p.level >= 1 && p.level <= 3
+        && p.goal in ['general','strength','fatloss','tone','mobility']
+        && p.minutes in [10,15,20]
+        && p.weeks in [4,8,12]
+        && p.days is list && p.days.size() >= 1 && p.days.size() <= 7
+        && p.limits is list && p.limits.size() <= 6
+        && p.adjust is int && p.adjust >= -3 && p.adjust <= 3
+        && p.name is string && p.name.size() <= 40
+        && p.startDate is string && p.startDate.size() == 10;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['profile','updatedAt'])
+        && validProfile(request.resource.data.profile);
+
+      match /logs/{logId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['date','durationSec','title','week','feel','completed','total','createdAt'])
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.durationSec is int && request.resource.data.durationSec >= 0 && request.resource.data.durationSec <= 7200
+          && request.resource.data.title is string && request.resource.data.title.size() <= 40
+          && request.resource.data.feel in ['easy','ok','hard'];
+        allow update: if false;
+      }
+
+      match /weights/{date} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['date','kg'])
+          && request.resource.data.date == date
+          && request.resource.data.kg is number && request.resource.data.kg >= 30 && request.resource.data.kg <= 300;
+      }
+    }
+
+    // כל השאר – חסום
+    match /{document=**} { allow read, write: if false; }
+  }
+}
