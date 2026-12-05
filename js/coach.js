@@ -1,7 +1,7 @@
 // המאמן החכם – פונה ל-Worker (שמחזיק את מפתח ה-AI בסוד). המפתח לעולם לא נמצא בדפדפן.
-import { COACH_URL } from './firebase-config.js?v=4';
-import { getIdToken, isDemo } from './store.js?v=4';
-import { GOALS } from './engine.js?v=4';
+import { COACH_URL } from './firebase-config.js?v=5';
+import { getIdToken, isDemo } from './store.js?v=5';
+import { GOALS } from './engine.js?v=5';
 
 export const coachEnabled = !!COACH_URL;
 
@@ -20,5 +20,15 @@ export async function askCoach(question, profile, history = []) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'המאמן לא זמין כרגע, נסו שוב מאוחר יותר');
-  return data.answer;
+  return cleanText(data.answer);
+}
+
+// ניקוי Markdown בסיסי לתצוגה נקייה (הטקסט מוצג כ-textContent, כך שאין סיכון XSS)
+function cleanText(t = '') {
+  return String(t)
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/^\s*[*-]\s+/gm, '• ')
+    .replace(/(^|\s)\*(\S[^*]*?)\*/g, '$1$2')
+    .replace(/^#+\s*/gm, '')
+    .trim();
 }

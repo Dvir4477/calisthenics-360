@@ -4,7 +4,7 @@
 //   GEMINI_API_KEY   (Secret)  – מפתח מ-Google AI Studio
 //   FIREBASE_PROJECT_ID        – מזהה הפרויקט ב-Firebase
 //   ALLOWED_ORIGIN             – כתובת האתר, למשל https://yourname.github.io
-//   GEMINI_MODEL               – (לא חובה) ברירת מחדל: gemini-flash-latest
+//   GEMINI_MODEL               – (לא חובה) ברירת מחדל: gemini-flash-lite-latest (מהיר)
 //   DAILY_LIMIT                – (לא חובה) מספר שאלות ליום למשתמש, ברירת מחדל 15
 // KV (לא חובה אבל מומלץ): binding בשם RATE לספירת שאלות יומית.
 
@@ -65,16 +65,18 @@ export default {
       parts: [{ text: String(h.text || '').slice(0, 800) }],
     }));
 
-    const model = env.GEMINI_MODEL || 'gemini-flash-latest';
+    const model = env.GEMINI_MODEL || 'gemini-flash-lite-latest';
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM + '\n' + profileLine }] },
         contents: [...history, { role: 'user', parts: [{ text: question }] }],
-        generationConfig: { maxOutputTokens: 500, temperature: 0.6 },
+        generationConfig: { maxOutputTokens: 2048, temperature: 0.6 },
       }),
-    });
+      signal: AbortSignal.timeout(25000),
+    }).catch(() => null);
+    if (!r) return json({ error: 'המאמן לא הגיב בזמן, נסו שוב' }, 504);
     if (r.status === 429) return json({ error: 'המאמן עמוס כרגע (מכסה חינמית). נסו שוב בעוד כמה דקות' }, 503);
     if (!r.ok) return json({ error: 'המאמן לא זמין כרגע', detail: r.status }, 502);
     const data = await r.json();

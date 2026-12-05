@@ -1,9 +1,9 @@
-import * as S from './store.js?v=4';
-import { EXERCISES, BY_ID, imgUrls, TYPE_HE } from './exercises.js?v=4';
-import { buildWorkout, toSteps, describe, stats, nextTrainingDay, currentWeek, todayStr, daysBetween, GOALS, LIMITS, DOW_HE } from './engine.js?v=4';
-import { askCoach, coachEnabled } from './coach.js?v=4';
-import { runPlayer } from './player.js?v=4';
-import { h, toast, demoImg } from './ui.js?v=4';
+import * as S from './store.js?v=5';
+import { EXERCISES, BY_ID, imgUrls, TYPE_HE } from './exercises.js?v=5';
+import { buildWorkout, toSteps, describe, stats, nextTrainingDay, currentWeek, todayStr, daysBetween, GOALS, LIMITS, DOW_HE } from './engine.js?v=5';
+import { askCoach, coachEnabled } from './coach.js?v=5';
+import { runPlayer } from './player.js?v=5';
+import { h, toast, demoImg } from './ui.js?v=5';
 
 const app = document.getElementById('app');
 let profile = null;
