@@ -1,5 +1,5 @@
 // מנוע התוכנית האישית – מבוסס חוקים, דטרמיניסטי, חינמי ועובד גם בלי אינטרנט.
-import { EXERCISES, BY_ID } from './exercises.js';
+import { EXERCISES, BY_ID } from './exercises.js?v=3';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
