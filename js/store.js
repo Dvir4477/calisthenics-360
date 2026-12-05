@@ -1,5 +1,5 @@
 // שכבת נתונים: Firebase (Auth + Firestore) כשההגדרות קיימות, אחרת מצב הדגמה מקומי.
-import { firebaseConfig, RECAPTCHA_SITE_KEY } from './firebase-config.js?v=7';
+import { firebaseConfig, RECAPTCHA_SITE_KEY } from './firebase-config.js?v=8';
 
 const FB_VER = '11.1.0';
 const FB = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
@@ -28,7 +28,7 @@ export async function init() {
   if (RECAPTCHA_SITE_KEY) {
     try {
       const ac = await import(FB + 'firebase-app-check.js');
-      ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+      ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
     } catch (e) { console.warn('App Check', e); }
   }
   const auth = authM.getAuth(app);

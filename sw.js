@@ -1,6 +1,6 @@
 // Service Worker – עבודה גם בלי אינטרנט (קבצי האתר + תמונות תרגילים שכבר נצפו)
-const VER = 'c360-v7';
-const CORE = ['./', 'index.html', 'css/style.css?v=7', 'js/app.js?v=7', 'js/ui.js?v=7', 'js/store.js?v=7', 'js/engine.js?v=7', 'js/exercises.js?v=7', 'js/player.js?v=7', 'js/coach.js?v=7', 'js/firebase-config.js?v=7', 'manifest.webmanifest', 'icon.svg',
+const VER = 'c360-v8';
+const CORE = ['./', 'index.html', 'css/style.css?v=8', 'js/app.js?v=8', 'js/ui.js?v=8', 'js/store.js?v=8', 'js/engine.js?v=8', 'js/exercises.js?v=8', 'js/player.js?v=8', 'js/coach.js?v=8', 'js/firebase-config.js?v=8', 'manifest.webmanifest', 'icon.svg',
   ...['Jumping_Jacks','High_Knees_March','Burpee','Wall_Sit','Calf_Raises','Pike_Push_Up'].flatMap(n => [`img/ex/${n}-0.svg`, `img/ex/${n}-1.svg`])];
 
 self.addEventListener('install', e => {

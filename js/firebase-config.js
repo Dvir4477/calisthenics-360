@@ -12,7 +12,7 @@ export const firebaseConfig = {
   appId: '1:87292229856:web:2680089691c9f68457f885',
 };
 
-// מפתח האתר (Site key) של reCAPTCHA v3 עבור Firebase App Check – ציבורי מטבעו. ריק = App Check כבוי.
+// מפתח האתר (Site key) של reCAPTCHA Enterprise (Fraud Defense) עבור Firebase App Check – ציבורי מטבעו. ריק = App Check כבוי.
 export const RECAPTCHA_SITE_KEY = '6LcCMkAuAAAAAEnCVpnpqZ17mYYDlnCZFE-j6HpU';
 
 // כתובת ה-Worker של המאמן החכם (Cloudflare). להשאיר ריק כדי לכבות את המאמן.
