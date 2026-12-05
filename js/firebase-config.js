@@ -4,12 +4,12 @@
 // כל עוד apiKey נשאר "PASTE_HERE" האתר רץ ב"מצב הדגמה" – הנתונים נשמרים רק בדפדפן.
 
 export const firebaseConfig = {
-  apiKey: 'PASTE_HERE',
-  authDomain: 'YOUR_PROJECT.firebaseapp.com',
-  projectId: 'YOUR_PROJECT',
-  storageBucket: 'YOUR_PROJECT.appspot.com',
-  messagingSenderId: '000000000000',
-  appId: '1:000000000000:web:0000000000000000',
+  apiKey: 'AIzaSyDmpuYoiSMMwbZWyemLfYeh32wVgT196PU',
+  authDomain: 'calisthenics-360.firebaseapp.com',
+  projectId: 'calisthenics-360',
+  storageBucket: 'calisthenics-360.firebasestorage.app',
+  messagingSenderId: '87292229856',
+  appId: '1:87292229856:web:2680089691c9f68457f885',
 };
 
 // כתובת ה-Worker של המאמן החכם (Cloudflare). להשאיר ריק כדי לכבות את המאמן.
